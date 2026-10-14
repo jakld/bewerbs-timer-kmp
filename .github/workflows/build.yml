@@ -1,0 +1,133 @@
+# Builds every platform except iOS/macOS on each push and pull request.
+# A tag like v1.2.3 also publishes a GitHub release with the APK, .deb and .msi (version 1.2.3).
+#
+# Optional repository secrets for a signed release APK (the EAS key, so it updates the Expo app):
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+# Without them the release APK is unsigned.
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Tag v1.2.3 -> version 1.2.3 (Gradle strips the "v"); other builds keep the version from the build files.
+  VERSION_ARGS: ${{ startsWith(github.ref, 'refs/tags/v') && format('-PappVersion={0} -PappVersionCode={1}', github.ref_name, github.run_number) || '' }}
+
+jobs:
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :shared:desktopTest
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: |
+            shared/build/reports/tests/
+            shared/build/screenshots/
+
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        if: env.KEYSTORE_BASE64 != ''
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          cat > keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+      - run: ./gradlew :androidApp:assembleDebug :androidApp:assembleRelease ${{ env.VERSION_ARGS }}
+      - name: Name APKs
+        run: |
+          mkdir dist
+          cp androidApp/build/outputs/apk/debug/*.apk dist/BewerbsTimer-debug.apk
+          for f in androidApp/build/outputs/apk/release/*.apk; do
+            case "$f" in *unsigned*) cp "$f" dist/BewerbsTimer-release-unsigned.apk ;; *) cp "$f" dist/BewerbsTimer.apk ;; esac
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/*.apk
+
+  linux:
+    name: Linux (.deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :desktopApp:packageDeb ${{ env.VERSION_ARGS }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: desktopApp/build/compose/binaries/main/deb/*.deb
+
+  windows:
+    name: Windows (.msi)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :desktopApp:packageMsi ${{ env.VERSION_ARGS }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: desktopApp/build/compose/binaries/main/msi/*.msi
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, android, linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/*.apk
+            dist/*.deb
+            dist/*.msi
+          generate_release_notes: true
