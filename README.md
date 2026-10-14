@@ -51,9 +51,10 @@ The Android `wsUrl` extra is honoured by debug builds only.
 
 ## CI
 
-`.github/workflows/build.yml` runs on every push and pull request: unit tests, Android APKs (debug + release),
-Linux `.deb` and Windows `.msi` — downloadable from the run's artifacts. Pushing a tag `vX.Y.Z` additionally
-builds with version `X.Y.Z` and publishes a GitHub release with the APK, `.deb` and `.msi`.
+`.github/workflows/build.yml` runs the unit tests on every push and pull request. Pushing a tag `vX.Y.Z`
+additionally builds the Android APKs (debug + release), Linux `.deb` and Windows `.msi` with version `X.Y.Z` and
+publishes them as a GitHub release. "Run workflow" in the Actions tab builds everything without releasing
+(downloadable from the run's artifacts).
 
 For a signed release APK, add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 your.jks`),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; otherwise it is built unsigned.

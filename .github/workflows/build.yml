@@ -1,5 +1,6 @@
-# Builds every platform except iOS/macOS on each push and pull request.
-# A tag like v1.2.3 also publishes a GitHub release with the APK, .deb and .msi (version 1.2.3).
+# Every push and pull request runs the unit tests only.
+# A tag like v1.2.3 builds every platform except iOS/macOS and publishes a GitHub release with the
+# APK, .deb and .msi (version 1.2.3). "Run workflow" in the Actions tab builds everything without releasing.
 #
 # Optional repository secrets for a signed release APK (the EAS key, so it updates the Expo app):
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -43,6 +44,7 @@ jobs:
 
   android:
     name: Android
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -82,6 +84,7 @@ jobs:
 
   linux:
     name: Linux (.deb)
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -98,6 +101,7 @@ jobs:
 
   windows:
     name: Windows (.msi)
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
