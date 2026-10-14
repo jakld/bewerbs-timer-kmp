@@ -106,7 +106,9 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      # bash, not the default PowerShell: pwsh splits "-PappVersion=v1.0.1" at the first dot.
       - run: ./gradlew :desktopApp:packageMsi ${{ env.VERSION_ARGS }}
+        shell: bash
       - uses: actions/upload-artifact@v7
         with:
           name: windows
