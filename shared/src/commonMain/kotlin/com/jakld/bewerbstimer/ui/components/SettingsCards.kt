@@ -30,7 +30,7 @@ import com.jakld.bewerbstimer.ui.theme.Brand
 import com.jakld.bewerbstimer.ui.theme.LocalAppColors
 
 @Composable
-private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val colors = LocalAppColors.current
     Box(
         modifier
@@ -42,8 +42,27 @@ private fun SettingsCard(modifier: Modifier = Modifier, content: @Composable () 
 }
 
 @Composable
-private fun CardTitle(text: String) {
+internal fun CardTitle(text: String) {
     BasicText(text, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold, color = LocalAppColors.current.ink))
+}
+
+/** Entry to the run history: "Verlauf  N Läufe  ›". */
+@Composable
+fun HistoryCard(count: Int, onClick: () -> Unit) {
+    val colors = LocalAppColors.current
+    SettingsCard(Modifier.clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onClick)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                CardTitle("Verlauf")
+                BasicText(
+                    if (count == 1) "1 Lauf" else "$count Läufe",
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = TextStyle(fontSize = 13.sp, color = colors.muted),
+                )
+            }
+            BasicText("›", style = TextStyle(fontSize = 28.sp, color = colors.muted))
+        }
+    }
 }
 
 /** "Startsignal" switch; the setting only counts once the ESP has confirmed it. */

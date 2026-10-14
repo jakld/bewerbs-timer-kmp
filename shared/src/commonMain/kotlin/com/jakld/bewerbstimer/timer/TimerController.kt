@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.time.TimeSource
 
@@ -61,8 +62,15 @@ data class TimerState(
         else lastResultUs ?: 0L
 }
 
-/** One-shot signals from the ESP for the start-signal sequence. */
+/** Which clock measured a run: the ESP, or the phone alone (standalone / link lost). */
+@Serializable
+enum class RunSource { Esp, Local }
+
+/** One-shot signals: the ESP's start-signal requests, and finished runs. */
 sealed interface TimerEvent {
+    /** A run ended with its final displayed result (feeds the history). */
+    data class RunFinished(val resultUs: Long, val source: RunSource) : TimerEvent
+
     /** The device's physical button requests a start (run the start-signal sequence). */
     data object ArmRequest : TimerEvent
 
@@ -93,8 +101,6 @@ class TimerController(
     val nowMs: () -> Long = { monotonicStart.elapsedNow().inWholeMilliseconds },
 ) {
     private enum class AckKind { Start, Stop, Reset, SetPreroll }
-
-    private enum class RunSource { Esp, Local }
 
     /** A preroll value tied to the connection generation it was seen on. */
     private data class PrerollMark(val value: Boolean, val gen: Int)
@@ -195,7 +201,9 @@ class TimerController(
         // Local finalize — a genuinely local run, or an ESP-started run whose
         // link is currently unreachable (best-effort, RTT-uncorrected: better
         // than leaving Stop permanently inert while offline).
+        val wasRunning = _state.value.displayRunning
         val finalUs = _state.value.elapsedUsAt(nowMs())
+        if (wasRunning) _events.tryEmit(TimerEvent.RunFinished(finalUs, RunSource.Local))
         cosmeticStartPending = false
         espRunning = false
         localRunning = false
@@ -484,13 +492,18 @@ class TimerController(
             is InboundMessage.Stopped -> {
                 if (runSource == RunSource.Local) return
                 val corr = resolveAck(msg.reqId, AckKind.Stop)
+                // Only a run we saw running counts as finished — the firmware re-acks a
+                // retried stop with the old result, which must not be recorded twice.
+                val wasRunning = espRunning || cosmeticStartPending
                 stopCorrUs = corr ?: 0
                 // The displayed result is the authoritative ESP duration + corrections:
                 // displayed = ESP raw + start-side corr − stop-side corr
                 cosmeticStartPending = false
                 espRunning = false
-                lastResultUs = max(0L, msg.elapsedUs + startCorrUs - stopCorrUs)
+                val result = max(0L, msg.elapsedUs + startCorrUs - stopCorrUs)
+                lastResultUs = result
                 runSource = null
+                if (wasRunning) _events.tryEmit(TimerEvent.RunFinished(result, RunSource.Esp))
             }
             is InboundMessage.Reset -> {
                 if (runSource == RunSource.Local) return

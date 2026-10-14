@@ -32,6 +32,8 @@ internal actual fun createHttpClient(): HttpClient = HttpClient(OkHttp)
 actual fun createPlatformSettings(): Settings =
     SharedPreferencesSettings(AndroidPlatform.context.getSharedPreferences("bewerbstimer", Context.MODE_PRIVATE))
 
+actual fun historyFilePath(): String = File(AndroidPlatform.context.filesDir, "history.json").absolutePath
+
 actual fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
     val file = File(AndroidPlatform.context.cacheDir, "start.wav").apply { writeBytes(bytes) }
     val player = MediaPlayer().apply {

@@ -15,5 +15,8 @@ internal expect fun createHttpClient(): HttpClient
 /** Platform key-value store (SharedPreferences / NSUserDefaults / java.util.prefs). */
 expect fun createPlatformSettings(): Settings
 
+/** Absolute path of the run-history JSON file in the app's private data directory. */
+expect fun historyFilePath(): String
+
 /** Creates the platform player for the given (WAV) sound bytes; throws if audio is unavailable. */
 expect fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer

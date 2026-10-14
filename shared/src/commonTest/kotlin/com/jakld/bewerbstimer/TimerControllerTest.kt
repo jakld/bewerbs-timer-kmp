@@ -5,7 +5,9 @@ import com.jakld.bewerbstimer.settings.AppSettings
 import com.jakld.bewerbstimer.timer.Connection
 import com.jakld.bewerbstimer.timer.PrerollSync
 import com.jakld.bewerbstimer.timer.StartSequencer
+import com.jakld.bewerbstimer.timer.RunSource
 import com.jakld.bewerbstimer.timer.TimerController
+import com.jakld.bewerbstimer.timer.TimerEvent
 import com.jakld.bewerbstimer.timer.TimerTransport
 import com.jakld.bewerbstimer.timer.TransportSession
 import com.russhwolf.settings.MapSettings
@@ -13,6 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.consumeAsFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -132,6 +136,51 @@ class TimerControllerTest {
         assertFalse(h.state.displayRunning)
         // raw + start RTT/2 (20 ms) − stop RTT/2 (30 ms)
         assertEquals(4_990_000L, h.state.lastResultUs)
+    }
+
+    private fun TestScope.finishedRuns(h: Harness): List<TimerEvent.RunFinished> {
+        val runs = mutableListOf<TimerEvent.RunFinished>()
+        backgroundScope.launch { h.controller.events.filterIsInstance<TimerEvent.RunFinished>().collect { runs += it } }
+        return runs
+    }
+
+    @Test
+    fun espRunIsReportedOnceEvenWhenTheStopIsReAcked() = runTest {
+        val h = Harness(this)
+        val runs = finishedRuns(h)
+        runCurrent()
+        h.controller.start()
+        runCurrent()
+        h.session.push("""{"type":"started","ts":1,"reqId":${h.session.lastReqId("start")}}""")
+        runCurrent()
+        h.controller.stop()
+        runCurrent()
+        val stop = """{"type":"stopped","ts":2,"elapsed_us":3000000,"reqId":${h.session.lastReqId("stop")}}"""
+        h.session.push(stop)
+        h.session.push(stop) // firmware re-ack of a retried stop
+        runCurrent()
+        assertEquals(listOf(TimerEvent.RunFinished(3_000_000, RunSource.Esp)), runs)
+    }
+
+    @Test
+    fun localRunIsReportedButSnapshotsAreNot() = runTest {
+        val h = Harness(this, online = false)
+        val runs = finishedRuns(h)
+        runCurrent()
+        h.controller.start()
+        advanceTimeBy(1500)
+        h.controller.stop()
+        h.controller.stop() // Stop on an already stopped timer is not a new run
+        runCurrent()
+        assertEquals(listOf(TimerEvent.RunFinished(1_500_000, RunSource.Local)), runs)
+
+        h.transport.online = true
+        h.controller.reset()
+        h.controller.reconnect()
+        runCurrent()
+        h.session.push("""{"type":"state","running":false,"preroll":true,"startTs":0,"now":9,"lastResult":777}""")
+        runCurrent()
+        assertEquals(1, runs.size, "an old result in a state snapshot is not a new run")
     }
 
     @Test

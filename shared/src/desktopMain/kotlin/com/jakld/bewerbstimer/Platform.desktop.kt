@@ -7,6 +7,7 @@ import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.ByteArrayInputStream
+import java.io.File
 import java.util.prefs.Preferences
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.LineEvent
@@ -18,6 +19,17 @@ internal actual fun createHttpClient(): HttpClient = HttpClient(OkHttp)
 
 actual fun createPlatformSettings(): Settings =
     PreferencesSettings(Preferences.userRoot().node("com/jakld/bewerbstimer"))
+
+actual fun historyFilePath(): String {
+    val os = System.getProperty("os.name").lowercase()
+    val home = System.getProperty("user.home")
+    val dir = when {
+        os.startsWith("windows") -> File(System.getenv("APPDATA") ?: home, "BewerbsTimer")
+        os.startsWith("mac") -> File(home, "Library/Application Support/BewerbsTimer")
+        else -> File(System.getenv("XDG_DATA_HOME") ?: "$home/.local/share", "BewerbsTimer")
+    }
+    return File(dir, "history.json").absolutePath
+}
 
 actual fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
     val clip = AudioSystem.getClip()

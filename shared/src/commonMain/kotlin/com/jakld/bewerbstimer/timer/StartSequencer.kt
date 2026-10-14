@@ -52,6 +52,7 @@ class StartSequencer(
                         runCatching { player?.stop() }
                         finishArming()
                     }
+                    is TimerEvent.RunFinished -> Unit
                 }
             }
         }

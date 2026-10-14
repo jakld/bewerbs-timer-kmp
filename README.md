@@ -42,6 +42,11 @@ behaviour; the design is pure white / pure black with the red logo, plus a Syste
 - **"Startsignal" setting:** the ESP holds the authoritative copy (its button depends on it); the app pushes its
   value on every connect and change and shows it as synced only once the ESP confirms.
 
+**History** (Einstellungen → Verlauf): every finished run is saved automatically with its result, date/time and
+source (ESP or local), filterable by date and deletable one by one or all at once. It is stored per device in a JSON
+file in the app's data directory, and runs are only recorded while the app is running — the ESP keeps no history.
+Runs stopped via the ESP button are recorded too as long as the app is connected.
+
 RTT/2 assumes symmetric latency — on the ESP's own access point that is off by a few ms at most, but it remains an
 estimate; only ESP-button timestamps are exact.
 

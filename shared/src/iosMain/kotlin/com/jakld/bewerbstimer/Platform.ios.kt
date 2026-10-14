@@ -17,7 +17,10 @@ import platform.AVFAudio.AVAudioPlayerDelegateProtocol
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.setActive
+import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSData
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.create
 import platform.darwin.NSObject
@@ -29,6 +32,11 @@ actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 internal actual fun createHttpClient(): HttpClient = HttpClient(Darwin)
 
 actual fun createPlatformSettings(): Settings = NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
+
+actual fun historyFilePath(): String {
+    val dir = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String
+    return "$dir/history.json"
+}
 
 private fun ByteArray.toNSData(): NSData = usePinned {
     NSData.create(bytes = it.addressOf(0), length = size.toULong())

@@ -2,22 +2,38 @@ package com.jakld.bewerbstimer
 
 import com.jakld.bewerbstimer.protocol.WS_URL
 import com.jakld.bewerbstimer.resources.Res
+import com.jakld.bewerbstimer.history.HistoryRepository
 import com.jakld.bewerbstimer.settings.AppSettings
+import com.jakld.bewerbstimer.timer.TimerEvent
 import com.jakld.bewerbstimer.timer.StartSequencer
 import com.jakld.bewerbstimer.timer.TimerController
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
+import kotlin.time.Clock
 
 /**
  * The app's long-lived objects. One per process, so the ESP socket survives
  * activity/window recreation.
  */
-class AppGraph internal constructor(url: String, val settings: AppSettings = AppSettings()) {
+class AppGraph internal constructor(
+    url: String,
+    val settings: AppSettings = AppSettings(),
+    historyPath: String = historyFilePath(),
+) {
     private val scope = MainScope()
+    val history = HistoryRepository(scope, historyPath)
     val timer = TimerController(scope, settings, url = url)
     val startSequencer = StartSequencer(scope, timer, settings)
 
     init {
+        // Every finished run goes into the history, stamped with the wall clock.
+        scope.launch {
+            timer.events.collect { event ->
+                if (event is TimerEvent.RunFinished) {
+                    history.add(Clock.System.now().toEpochMilliseconds(), event.resultUs, event.source)
+                }
+            }
+        }
         scope.launch {
             startSequencer.player = runCatching { createStartSoundPlayer(Res.readBytes("files/start.wav")) }.getOrNull()
         }

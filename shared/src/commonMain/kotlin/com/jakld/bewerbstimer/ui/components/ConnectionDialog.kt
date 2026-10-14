@@ -87,7 +87,7 @@ fun ConnectionDialog(onClose: () -> Unit, onReconnect: () -> Unit) {
 }
 
 @Composable
-private fun DialogButton(label: String, filled: Boolean, onClick: () -> Unit) {
+internal fun DialogButton(label: String, filled: Boolean, onClick: () -> Unit) {
     val colors = LocalAppColors.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()

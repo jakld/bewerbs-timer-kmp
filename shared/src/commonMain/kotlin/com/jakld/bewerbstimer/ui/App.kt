@@ -17,6 +17,9 @@ import com.jakld.bewerbstimer.settings.ThemeMode
 import com.jakld.bewerbstimer.ui.theme.BewerbsTimerTheme
 import com.jakld.bewerbstimer.ui.theme.isDarkTheme
 
+/** The app's screens, in navigation depth order. */
+enum class Screen { Timer, Settings, History }
+
 /**
  * Root composable. [onThemeApplied] lets the host follow the chosen theme
  * (system bar icons, window appearance).
@@ -30,24 +33,26 @@ fun App(
     val dark = isDarkTheme(mode)
     LaunchedEffect(mode, dark) { onThemeApplied(mode, dark) }
 
-    var settingsOpen by rememberSaveable { mutableStateOf(false) }
-    PlatformBackHandler(enabled = settingsOpen) { settingsOpen = false }
+    var screen by rememberSaveable { mutableStateOf(Screen.Timer) }
+    val back = { screen = if (screen == Screen.History) Screen.Settings else Screen.Timer }
+    PlatformBackHandler(enabled = screen != Screen.Timer, onBack = back)
 
     BewerbsTimerTheme(dark) {
         AnimatedContent(
-            targetState = settingsOpen,
+            targetState = screen,
             transitionSpec = {
-                if (targetState) {
+                // Deeper screens slide in from the right, going back slides them out.
+                if (targetState.ordinal > initialState.ordinal) {
                     slideInHorizontally { it } togetherWith slideOutHorizontally { -it / 3 }
                 } else {
                     slideInHorizontally { -it / 3 } togetherWith slideOutHorizontally { it }
                 }
             },
-        ) { showSettings ->
-            if (showSettings) {
-                SettingsScreen(graph, onBack = { settingsOpen = false })
-            } else {
-                TimerScreen(graph, onOpenSettings = { settingsOpen = true })
+        ) { shown ->
+            when (shown) {
+                Screen.Timer -> TimerScreen(graph, onOpenSettings = { screen = Screen.Settings })
+                Screen.Settings -> SettingsScreen(graph, onBack = back, onOpenHistory = { screen = Screen.History })
+                Screen.History -> HistoryScreen(graph, onBack = back)
             }
         }
     }
