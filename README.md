@@ -14,6 +14,37 @@ behaviour; the design is pure white / pure black with the red logo, plus a Syste
 | `iosApp/` | Xcode wrapper (SwiftUI host for `MainViewController`). |
 | `fakeEsp/` | Stand-in for the ESP firmware, for testing without hardware. |
 
+## How timing works
+
+**With an ESP connected, the ESP is the source of truth; without one, the phone is** — decided once at Start
+(`runSource` in `TimerController`) and kept until Stopp/Reset.
+
+- **ESP run:** the ESP timestamps start and stop (`esp_timer`, µs) when the command or button press reaches it and
+  stores the raw `elapsed_us`. The phone's ticking readout starts immediately on the phone clock but is *cosmetic
+  only*; on stop it is replaced by the ESP result:
+
+  ```
+  result = elapsed_us (ESP) + startCorrection − stopCorrection
+  ```
+
+  A command from the app reaches the ESP ~RTT/2 late, so its start gets +RTT/2 and its stop −RTT/2. RTT is measured
+  on the command's own ack; for a retried command (no ack after 800 ms, max. 3 attempts) the lowest ping RTT of the
+  connection is used instead. Start/stop via the **ESP button** is timestamped at the press itself — no correction,
+  the most exact way to stop. The correction only affects what the phone shows; the ESP keeps its raw value.
+- **Start signal:** the phone plays the sound and sends `start` when it ends (the ESP waits in ARMING so its button
+  can abort). The button press on the ESP (`armRequest`) runs the same sequence. Aborting is possible from the app
+  and from the ESP button at any time.
+- **Standalone run** (no ESP at Start): the phone's monotonic clock is authoritative for the whole run; an ESP that
+  connects meanwhile is ignored until Stopp/Reset.
+- **Rejoining a running ESP** (app reopened): the readout resumes from the `state` snapshot (`now − startTs` + RTT/2).
+- **Connection lost during an ESP run:** the ESP keeps timing (its button still stops exactly); Stopp on the phone
+  then only gives an uncorrected best-effort local result.
+- **"Startsignal" setting:** the ESP holds the authoritative copy (its button depends on it); the app pushes its
+  value on every connect and change and shows it as synced only once the ESP confirms.
+
+RTT/2 assumes symmetric latency — on the ESP's own access point that is off by a few ms at most, but it remains an
+estimate; only ESP-button timestamps are exact.
+
 ## Build & run
 
 ```bash
