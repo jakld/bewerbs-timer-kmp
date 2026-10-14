@@ -102,6 +102,7 @@ fun TimerScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
                     onStart = graph.startSequencer::start,
                     onStop = timer::stop,
                     onReset = timer::reset,
+                    onCancel = graph.startSequencer::cancel,
                 )
             }
         }

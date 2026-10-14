@@ -288,8 +288,8 @@ class TimerControllerTest {
 }
 
 class StartSequencerTest {
-    private fun TestScope.setup(): Triple<Harness, StartSequencer, FakePlayer> {
-        val h = Harness(this)
+    private fun TestScope.setup(online: Boolean = true): Triple<Harness, StartSequencer, FakePlayer> {
+        val h = Harness(this, online = online)
         val player = FakePlayer()
         val seq = StartSequencer(backgroundScope, h.controller, h.settings).apply { this.player = player }
         runCurrent()
@@ -330,6 +330,76 @@ class StartSequencerTest {
         runCurrent()
         assertFalse(seq.arming.value)
         assertFalse(player.playing)
+        advanceTimeBy(StartSequencer.ARM_SAFETY_MS + 1)
+        assertTrue(h.session.commands("start").isEmpty())
+    }
+
+    @Test
+    fun appCancelsTheSignalWithoutEsp() = runTest {
+        val (h, seq, player) = setup(online = false)
+        seq.start()
+        runCurrent()
+        assertTrue(seq.arming.value)
+
+        seq.cancel()
+        runCurrent()
+        assertFalse(seq.arming.value)
+        assertFalse(player.playing)
+        advanceTimeBy(StartSequencer.ARM_SAFETY_MS + 1)
+        assertFalse(h.state.displayRunning, "neither the safety timeout nor the sound may start it")
+
+        // A fresh start works again afterwards.
+        seq.start()
+        player.finish()
+        runCurrent()
+        assertTrue(h.state.displayRunning)
+    }
+
+    @Test
+    fun appCancelsTheSignalAndTellsTheEsp() = runTest {
+        val (h, seq, player) = setup()
+        seq.start()
+        runCurrent()
+        seq.cancel()
+        runCurrent()
+        assertFalse(seq.arming.value)
+        assertFalse(player.playing)
+        assertEquals(1, h.session.commands("armCancel").size)
+
+        // The ESP's armCancel broadcast echoes back; it must not disturb anything.
+        h.session.push("""{"type":"armCancel"}""")
+        advanceTimeBy(StartSequencer.ARM_SAFETY_MS + 1)
+        assertTrue(h.session.commands("start").isEmpty())
+        assertFalse(h.state.displayRunning)
+    }
+
+    @Test
+    fun espConnectingMidSignalLearnsAboutItAndCanAbort() = runTest {
+        val (h, seq, player) = setup(online = false)
+        seq.start()
+        runCurrent()
+        h.transport.online = true
+        h.controller.reconnect()
+        runCurrent()
+        assertEquals(1, h.session.commands("arming").size, "the ESP is told about the running signal")
+
+        h.session.push("""{"type":"armCancel"}""") // its button
+        runCurrent()
+        assertFalse(seq.arming.value)
+        assertFalse(player.playing)
+    }
+
+    @Test
+    fun espButtonDuringASignalItDidNotKnowAboutAborts() = runTest {
+        val (h, seq, player) = setup()
+        seq.start()
+        runCurrent()
+        // The ESP was IDLE, so its button arrives as a start request.
+        h.session.push("""{"type":"armRequest"}""")
+        runCurrent()
+        assertFalse(seq.arming.value)
+        assertFalse(player.playing)
+        assertEquals(1, h.session.commands("armCancel").size)
         advanceTimeBy(StartSequencer.ARM_SAFETY_MS + 1)
         assertTrue(h.session.commands("start").isEmpty())
     }

@@ -39,6 +39,7 @@ enum class TimerPhase { Idle, Running, Stopped }
 /**
  * A single button that cycles through the timer lifecycle:
  *   idle → Start, running → Stopp, stopped → Reset (which returns to idle).
+ * While the start signal plays it reads "Abbrechen" and aborts it.
  */
 @Composable
 fun Controls(
@@ -50,19 +51,22 @@ fun Controls(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onReset: () -> Unit,
+    /** Aborts the start signal (the button stays active while it plays). */
+    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalAppColors.current
-    val disabled = arming
-    val onClick = when (phase) {
-        TimerPhase.Running -> onStop
-        TimerPhase.Stopped -> onReset
-        TimerPhase.Idle -> onStart
+    val onClick = when {
+        arming -> onCancel
+        phase == TimerPhase.Running -> onStop
+        phase == TimerPhase.Stopped -> onReset
+        else -> onStart
     }
-    val (bg, fg) = when (phase) {
-        TimerPhase.Idle -> Brand.red to Brand.white
-        TimerPhase.Running -> colors.ink to colors.onInk
-        TimerPhase.Stopped -> colors.bg to colors.ink
+    val (bg, fg) = when {
+        arming -> colors.ink to colors.onInk
+        phase == TimerPhase.Idle -> Brand.red to Brand.white
+        phase == TimerPhase.Running -> colors.ink to colors.onInk
+        else -> colors.bg to colors.ink
     }
     val label = when (phase) {
         TimerPhase.Idle -> "Start"
@@ -80,13 +84,13 @@ fun Controls(
                 else Modifier.fillMaxWidth().heightIn(min = 96.dp),
             )
             // graphicsLayer rather than alpha(): alpha() clips to the bounds and would cut the shadow off square.
-            .graphicsLayer { alpha = if (disabled) 0.4f else if (pressed) 0.85f else 1f }
+            .graphicsLayer { alpha = if (pressed) 0.85f else 1f }
             // A soft drop shadow reads on white; on black it would just be noise.
             .then(if (colors.dark) Modifier else Modifier.shadow(6.dp, shape, ambientColor = Color.Black, spotColor = Color.Black))
             .clip(shape)
             .background(bg)
-            .then(if (phase == TimerPhase.Stopped) Modifier.border(2.dp, colors.ink, shape) else Modifier)
-            .clickable(interaction, indication = null, enabled = !disabled, role = Role.Button, onClick = onClick)
+            .then(if (phase == TimerPhase.Stopped && !arming) Modifier.border(2.dp, colors.ink, shape) else Modifier)
+            .clickable(interaction, indication = null, role = Role.Button, onClick = onClick)
             .padding(horizontal = if (compact) 36.dp else 0.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -99,7 +103,7 @@ fun Controls(
         if (arming) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 CircularProgressIndicator(color = fg, strokeWidth = 3.dp, modifier = Modifier.size(22.dp))
-                BasicText("Startsignal …", style = textStyle)
+                BasicText("Abbrechen", style = textStyle)
             }
         } else {
             BasicText(label, style = textStyle)

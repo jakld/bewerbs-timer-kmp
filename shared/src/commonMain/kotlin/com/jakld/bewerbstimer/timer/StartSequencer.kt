@@ -8,6 +8,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -37,9 +39,13 @@ class StartSequencer(
         scope.launch {
             controller.events.collect { event ->
                 when (event) {
-                    // Guarded so a press while already running/arming is ignored.
-                    TimerEvent.ArmRequest ->
-                        if (!controller.state.value.displayRunning && !pendingStart) start()
+                    // The device button during our start signal means "abort" (the ESP
+                    // didn't know we were arming, e.g. it connected mid-signal); while
+                    // running it is ignored.
+                    TimerEvent.ArmRequest -> when {
+                        pendingStart -> cancel()
+                        !controller.state.value.displayRunning -> start()
+                    }
                     // The ESP aborted the sequence (button press during arming, or
                     // its arm timeout): cut the audio and go back to idle without starting.
                     TimerEvent.ArmCancel -> if (pendingStart) {
@@ -47,6 +53,12 @@ class StartSequencer(
                         finishArming()
                     }
                 }
+            }
+        }
+        // The ESP connected while the start signal plays: tell it, so its button can abort.
+        scope.launch {
+            controller.state.map { it.connection }.distinctUntilChanged().collect { connection ->
+                if (connection == Connection.Connected && pendingStart) controller.sendArming()
             }
         }
     }
@@ -73,6 +85,18 @@ class StartSequencer(
         } catch (_: Exception) {
             startNow()
         }
+    }
+
+    /**
+     * The button during the start signal: cut the sound and go back to idle
+     * without starting. Works offline too; when connected the ESP is told so
+     * it leaves ARMING (its own `armCancel` echo is then ignored here).
+     */
+    fun cancel() {
+        if (!pendingStart) return
+        runCatching { player?.stop() }
+        finishArming()
+        controller.sendArmCancel()
     }
 
     private fun startNow() {
