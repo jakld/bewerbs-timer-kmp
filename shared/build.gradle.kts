@@ -16,6 +16,10 @@ kotlin {
 
     jvm("desktop")
 
+    wasmJs {
+        browser()
+    }
+
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "Shared"
@@ -52,6 +56,12 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
+        wasmJsMain.dependencies {
+            implementation(libs.ktor.client.js)
+            implementation(libs.kotlinx.browser)
+            // Time-zone database for kotlinx-datetime in the browser (see Platform.wasmJs.kt).
+            implementation(npm("@js-joda/timezone", "3.2.1"))
+        }
         val desktopTest by getting {
             dependencies {
                 implementation(compose.desktop.currentOs)
@@ -69,3 +79,7 @@ kotlin {
 compose.resources {
     packageOfResClass = "com.jakld.bewerbstimer.resources"
 }
+
+// The common tests exercise logic only (no Compose UI), so they don't need the
+// Skiko runtime that this check insists on bundling for wasm browser tests.
+tasks.matching { it.name == "checkComposeUiTestConfigurationForWasmJs" }.configureEach { enabled = false }

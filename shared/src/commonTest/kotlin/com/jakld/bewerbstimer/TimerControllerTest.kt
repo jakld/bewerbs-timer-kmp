@@ -12,6 +12,7 @@ import com.jakld.bewerbstimer.timer.TimerTransport
 import com.jakld.bewerbstimer.timer.TransportSession
 import com.russhwolf.settings.MapSettings
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.consumeAsFlow
@@ -84,11 +85,26 @@ private class FakePlayer : StartSoundPlayer {
     }
 }
 
-private class Harness(test: TestScope, online: Boolean = true, startSignal: Boolean = true) {
+private class Harness(
+    test: TestScope,
+    online: Boolean = true,
+    startSignal: Boolean = true,
+    autoConnect: Boolean = true,
+    transport: TimerTransport? = null,
+    connectTimeoutMs: Long = TimerController.CONNECT_TIMEOUT_MS,
+) {
     val transport = FakeTransport().apply { this.online = online }
     val settings = AppSettings(MapSettings()).apply { setStartSignal(startSignal) }
     val scope: CoroutineScope = test.backgroundScope
-    val controller = TimerController(scope, settings, transport, url = "ws://test", nowMs = { test.testScheduler.currentTime })
+    val controller = TimerController(
+        scope,
+        settings,
+        transport ?: this.transport,
+        url = "ws://test",
+        autoConnect = autoConnect,
+        connectTimeoutMs = connectTimeoutMs,
+        nowMs = { test.testScheduler.currentTime },
+    )
     val session get() = transport.session
     val state get() = controller.state.value
 
@@ -239,6 +255,30 @@ class TimerControllerTest {
         assertEquals(3, h.session.commands("start").size)
         assertEquals(Connection.Disconnected, h.state.connection)
         assertFalse(h.state.displayRunning, "an unconfirmed start dies with the link")
+    }
+
+    @Test
+    fun browserTabModeNeverConnectsButStillTimes() = runTest {
+        val h = Harness(this, autoConnect = false)
+        runCurrent()
+        assertEquals(Connection.Disconnected, h.state.connection)
+        assertTrue(h.transport.sessions.isEmpty(), "no connection attempt at all")
+        h.controller.start()
+        advanceTimeBy(2000)
+        h.controller.stop()
+        assertEquals(2_000_000L, h.state.lastResultUs)
+        assertTrue(h.transport.sessions.isEmpty())
+    }
+
+    @Test
+    fun connectTimeoutIsConfigurable() = runTest {
+        // A connect that never completes (e.g. while the browser's permission prompt is open).
+        val hanging = TimerTransport { awaitCancellation() }
+        val h = Harness(this, transport = hanging, connectTimeoutMs = 30_000)
+        advanceTimeBy(29_000)
+        assertEquals(Connection.Connecting, h.state.connection, "still waiting after the native 5 s")
+        advanceTimeBy(1_001)
+        assertEquals(Connection.Disconnected, h.state.connection)
     }
 
     @Test

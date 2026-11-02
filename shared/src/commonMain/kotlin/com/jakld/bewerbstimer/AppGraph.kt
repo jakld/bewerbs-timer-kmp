@@ -1,8 +1,8 @@
 package com.jakld.bewerbstimer
 
 import com.jakld.bewerbstimer.protocol.WS_URL
-import com.jakld.bewerbstimer.resources.Res
 import com.jakld.bewerbstimer.history.HistoryRepository
+import com.jakld.bewerbstimer.history.HistoryStorage
 import com.jakld.bewerbstimer.settings.AppSettings
 import com.jakld.bewerbstimer.timer.TimerEvent
 import com.jakld.bewerbstimer.timer.StartSequencer
@@ -18,11 +18,18 @@ import kotlin.time.Clock
 class AppGraph internal constructor(
     url: String,
     val settings: AppSettings = AppSettings(),
-    historyPath: String = historyFilePath(),
+    historyStorage: HistoryStorage = createHistoryStorage(),
+    val platform: PlatformInfo = platformInfo(),
 ) {
     private val scope = MainScope()
-    val history = HistoryRepository(scope, historyPath)
-    val timer = TimerController(scope, settings, url = url)
+    val history = HistoryRepository(scope, historyStorage, ioDispatcher)
+    val timer = TimerController(
+        scope,
+        settings,
+        url = url,
+        autoConnect = platform.canConnectToEsp,
+        connectTimeoutMs = platform.connectTimeoutMs,
+    )
     val startSequencer = StartSequencer(scope, timer, settings)
 
     init {
@@ -35,7 +42,7 @@ class AppGraph internal constructor(
             }
         }
         scope.launch {
-            startSequencer.player = runCatching { createStartSoundPlayer(Res.readBytes("files/start.wav")) }.getOrNull()
+            startSequencer.player = runCatching { loadStartSoundPlayer() }.getOrNull()
         }
     }
 

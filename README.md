@@ -11,6 +11,7 @@ behaviour; the design is pure white / pure black with the red logo, plus a Syste
 | `shared/` | All logic and UI. `protocol/` (ESP JSON protocol), `timer/TimerController` (WebSocket, acks/retries, RTT correction, preroll sync, standalone mode), `timer/StartSequencer` (start signal), `settings/`, `ui/`. Platform code in `androidMain` / `iosMain` / `desktopMain`. |
 | `androidApp/` | Android app (`com.jakld.bewerbstimerapp`; debug builds get `.dev`). |
 | `desktopApp/` | Desktop app and installers. |
+| `webApp/` | Web app (Kotlin/Wasm, installable PWA with offline cache); deployed to https://jakld.github.io/bewerbstimer-web/. |
 | `iosApp/` | Xcode wrapper (SwiftUI host for `MainViewController`). |
 | `fakeEsp/` | Stand-in for the ESP firmware, for testing without hardware. |
 
@@ -57,6 +58,7 @@ estimate; only ESP-button timestamps are exact.
 ./gradlew :androidApp:assembleDebug      # androidApp/build/outputs/apk/debug
 ./gradlew :desktopApp:run
 ./gradlew :desktopApp:packageDeb         # .deb here; packageMsi on Windows, packageDmg on macOS
+./gradlew :webApp:webDist                # web app incl. service worker → webApp/build/web
 ```
 
 **Release APK** — to install as an update over the existing Expo app it must be signed with the EAS key
@@ -85,11 +87,30 @@ adb shell am start -n com.jakld.bewerbstimerapp.dev/com.jakld.bewerbstimer.andro
 
 The Android `wsUrl` extra is honoured by debug builds only.
 
+## Web app
+
+https://jakld.github.io/bewerbstimer-web/ — open it once with internet, install it (Chrome: menu → „App
+installieren“; iPhone: Share → „Zum Home-Bildschirm“), then it starts offline too, e.g. on the ESP's Wi-Fi.
+
+- **The ESP connection only works in the installed app.** A browser tab never connects: an unencrypted
+  `ws://` connection from an HTTPS page makes Chrome mark the site „nicht sicher“, and such a site can no
+  longer be installed. In the tab the app works as a standalone stopwatch and offers installing.
+- On the first connection Chrome asks for **local network access** — allow it.
+- If Chrome says „Diese App kann nicht installiert werden“: Chrome settings → Website-Einstellungen → Alle
+  Websites → `jakld.github.io` → „Löschen & zurücksetzen“, then open the page again. (All GitHub Pages of the
+  account share this origin, including its permissions and the „nicht sicher“ marking.)
+- Tested with Chrome on Android. On iPhone/Safari the ESP connection is probably blocked (no local-network
+  exception for unencrypted connections known); the stopwatch works.
+- Local testing: serve `webApp/build/web` (e.g. `python3 -m http.server -d webApp/build/web`) and open
+  `http://localhost:8000/?standalone=1&esp=127.0.0.1:8080` with the fake ESP running (`standalone`/`esp` only
+  work on localhost).
+
 ## CI
 
-`.github/workflows/build.yml` runs the unit tests on every push and pull request. Pushing a tag `vX.Y.Z`
-additionally builds the Android APKs (debug + release), Linux `.deb` and Windows `.msi` with version `X.Y.Z` and
-publishes them as a GitHub release. "Run workflow" in the Actions tab builds everything without releasing
+`.github/workflows/build.yml` runs the unit tests on every push and pull request (JVM + wasm in headless Chrome).
+Pushing a tag `vX.Y.Z` additionally builds the Android APKs (debug + release), Linux `.deb`, Windows `.msi` and the
+web app with version `X.Y.Z`, publishes them as a GitHub release and deploys the web app to
+`jakld/bewerbstimer-web` (secret `WEB_DEPLOY_KEY`: private SSH deploy key with write access to that repo). "Run workflow" in the Actions tab builds everything without releasing
 (downloadable from the run's artifacts).
 
 For a signed release APK, add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 your.jks`),

@@ -97,6 +97,9 @@ class TimerController(
     private val settings: AppSettings,
     private val transport: TimerTransport = KtorTransport(),
     private val url: String = com.jakld.bewerbstimer.protocol.WS_URL,
+    /** False: never connect to the ESP (web app in a browser tab); runs are timed locally. */
+    private val autoConnect: Boolean = true,
+    private val connectTimeoutMs: Long = CONNECT_TIMEOUT_MS,
     /** Monotonic phone clock in ms. */
     val nowMs: () -> Long = { monotonicStart.elapsedNow().inWholeMilliseconds },
 ) {
@@ -170,7 +173,12 @@ class TimerController(
         // Preroll sync: push on every change of the desired value (the connect
         // handshake is triggered from onOpen).
         scope.launch { settings.startSignal.collect { syncPreroll() } }
-        connect()
+        if (autoConnect) {
+            connect()
+        } else {
+            connection = Connection.Disconnected
+            publish()
+        }
     }
 
     // ------------------------------------------------------------------ API
@@ -371,7 +379,7 @@ class TimerController(
 
         connectJob = scope.launch {
             val s = try {
-                withTimeoutOrNull(CONNECT_TIMEOUT_MS) { transport.connect(url) }
+                withTimeoutOrNull(connectTimeoutMs) { transport.connect(url) }
             } catch (e: Exception) {
                 ensureActive()
                 null

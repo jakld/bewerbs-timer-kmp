@@ -15,4 +15,4 @@ dependencyResolutionManagement {
     }
 }
 
-include(":shared", ":androidApp", ":desktopApp", ":fakeEsp")
+include(":shared", ":androidApp", ":desktopApp", ":webApp", ":fakeEsp")

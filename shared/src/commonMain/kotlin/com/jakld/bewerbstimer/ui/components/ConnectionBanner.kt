@@ -33,8 +33,30 @@ import com.jakld.bewerbstimer.ui.theme.LocalAppColors
  * opens the connection help dialog.
  */
 @Composable
-fun ConnectionBanner(connection: Connection, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ConnectionBanner(
+    connection: Connection,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Web app in a browser tab: the ESP is only used by the installed app; the pill offers installing. */
+    installRequired: Boolean = false,
+) {
     val colors = LocalAppColors.current
+    if (installRequired) {
+        val interaction = remember { MutableInteractionSource() }
+        val pressed by interaction.collectIsPressedAsState()
+        Pill(
+            colors.surface,
+            colors.muted,
+            "Für ESP-Verbindung: App installieren",
+            colors.ink,
+            FontWeight.Bold,
+            modifier
+                .alpha(if (pressed) 0.7f else 1f)
+                .clip(CircleShape)
+                .clickable(interaction, indication = null, role = Role.Button, onClick = onClick),
+        )
+        return
+    }
     when (connection) {
         Connection.Connected -> Pill(colors.connectedPill, Brand.green, "Mit Timer verbunden", colors.ink, FontWeight.SemiBold, modifier)
         Connection.Connecting -> Pill(colors.surface, colors.muted, "Verbinde …", colors.ink, FontWeight.SemiBold, modifier)

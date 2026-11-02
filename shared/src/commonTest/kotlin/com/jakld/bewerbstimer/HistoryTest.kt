@@ -1,6 +1,7 @@
 package com.jakld.bewerbstimer
 
 import com.jakld.bewerbstimer.history.DateFilter
+import com.jakld.bewerbstimer.history.FileHistoryStorage
 import com.jakld.bewerbstimer.history.HistoryEntry
 import com.jakld.bewerbstimer.history.HistoryRepository
 import com.jakld.bewerbstimer.history.filterBy
@@ -24,7 +25,7 @@ import kotlin.test.assertTrue
 class HistoryRepositoryTest {
     private val path = "/data/BewerbsTimer/history.json"
 
-    private fun TestScope.repo(fs: FakeFileSystem) = HistoryRepository(this, path, fs, StandardTestDispatcher(testScheduler))
+    private fun TestScope.repo(fs: FakeFileSystem) = HistoryRepository(this, FileHistoryStorage(fs, path), StandardTestDispatcher(testScheduler))
 
     @Test
     fun persistsAcrossReloads() = runTest {

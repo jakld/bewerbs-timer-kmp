@@ -38,7 +38,7 @@ import com.jakld.bewerbstimer.ui.theme.LocalAppColors
 
 /** Help pop-up for connecting to the timer's Wi-Fi, with a retry button. */
 @Composable
-fun ConnectionDialog(onClose: () -> Unit, onReconnect: () -> Unit) {
+fun ConnectionDialog(onClose: () -> Unit, onReconnect: () -> Unit, localNetworkHint: Boolean = false) {
     val colors = LocalAppColors.current
     PlatformBackHandler(enabled = true, onBack = onClose)
     Box(
@@ -73,6 +73,12 @@ fun ConnectionDialog(onClose: () -> Unit, onReconnect: () -> Unit) {
                 },
                 style = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, color = colors.ink),
             )
+            if (localNetworkHint) {
+                BasicText(
+                    "Beim ersten Verbinden fragt der Browser, ob die App auf Geräte im lokalen Netzwerk zugreifen darf – bitte erlauben.",
+                    style = TextStyle(fontSize = 14.sp, lineHeight = 20.sp, color = colors.muted),
+                )
+            }
             DialogButton(
                 "Erneut versuchen",
                 filled = true,

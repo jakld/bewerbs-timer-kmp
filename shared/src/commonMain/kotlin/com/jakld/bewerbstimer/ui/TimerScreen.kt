@@ -33,6 +33,7 @@ import com.jakld.bewerbstimer.ui.components.ConnectionDialog
 import com.jakld.bewerbstimer.ui.components.Controls
 import com.jakld.bewerbstimer.ui.components.GearButton
 import com.jakld.bewerbstimer.ui.components.HeaderBar
+import com.jakld.bewerbstimer.ui.components.InstallDialog
 import com.jakld.bewerbstimer.ui.components.TimerDisplay
 import com.jakld.bewerbstimer.ui.components.TimerPhase
 import com.jakld.bewerbstimer.ui.theme.LocalAppColors
@@ -43,6 +44,8 @@ fun TimerScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
     val state by timer.state.collectAsState()
     val arming by graph.startSequencer.arming.collectAsState()
     var dialogVisible by rememberSaveable { mutableStateOf(false) }
+    val platform = graph.platform
+    val installRequired = !platform.canConnectToEsp
 
     // Being offline is a normal, supported state (the app works standalone) —
     // the help dialog is opened on demand via the connection pill, not popped
@@ -70,7 +73,7 @@ fun TimerScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (landscape) ConnectionBanner(state.connection, onClick = { dialogVisible = true })
+                    if (landscape) ConnectionBanner(state.connection, onClick = { dialogVisible = true }, installRequired = installRequired)
                     GearButton(onClick = onOpenSettings)
                 }
             }
@@ -83,7 +86,7 @@ fun TimerScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (!landscape) ConnectionBanner(state.connection, onClick = { dialogVisible = true })
+                if (!landscape) ConnectionBanner(state.connection, onClick = { dialogVisible = true }, installRequired = installRequired)
 
                 // The timer fills all free space; the button sits beneath it (small
                 // in landscape so the readout stays as large as possible).
@@ -108,7 +111,16 @@ fun TimerScreen(graph: AppGraph, onOpenSettings: () -> Unit) {
         }
 
         if (dialogVisible) {
-            ConnectionDialog(onClose = { dialogVisible = false }, onReconnect = timer::reconnect)
+            val install = platform.install
+            if (installRequired && install != null) {
+                InstallDialog(install, onClose = { dialogVisible = false })
+            } else {
+                ConnectionDialog(
+                    onClose = { dialogVisible = false },
+                    onReconnect = timer::reconnect,
+                    localNetworkHint = platform.isWeb,
+                )
+            }
         }
     }
 }

@@ -4,6 +4,14 @@ package com.jakld.bewerbstimer
 
 import androidx.compose.runtime.Composable
 import com.jakld.bewerbstimer.platform.StartSoundPlayer
+import com.jakld.bewerbstimer.history.FileHistoryStorage
+import com.jakld.bewerbstimer.history.HistoryStorage
+import com.jakld.bewerbstimer.resources.Res
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import okio.FileSystem
+import okio.SYSTEM
 import com.russhwolf.settings.NSUserDefaultsSettings
 import com.russhwolf.settings.Settings
 import io.ktor.client.HttpClient
@@ -33,7 +41,15 @@ internal actual fun createHttpClient(): HttpClient = HttpClient(Darwin)
 
 actual fun createPlatformSettings(): Settings = NSUserDefaultsSettings(NSUserDefaults.standardUserDefaults)
 
-actual fun historyFilePath(): String {
+actual fun createHistoryStorage(): HistoryStorage = FileHistoryStorage(FileSystem.SYSTEM, historyFilePath())
+
+internal actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+actual suspend fun loadStartSoundPlayer(): StartSoundPlayer = createStartSoundPlayer(Res.readBytes("files/start.wav"))
+
+actual fun platformInfo(): PlatformInfo = PlatformInfo()
+
+private fun historyFilePath(): String {
     val dir = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, true).first() as String
     return "$dir/history.json"
 }
@@ -50,7 +66,7 @@ private class FinishDelegate : NSObject(), AVAudioPlayerDelegateProtocol {
     }
 }
 
-actual fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
+private fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
     // Play through the speaker even when the ringer is silenced.
     AVAudioSession.sharedInstance().run {
         setCategory(AVAudioSessionCategoryPlayback, error = null)

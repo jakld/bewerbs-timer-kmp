@@ -7,6 +7,14 @@ import android.media.MediaPlayer
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import com.jakld.bewerbstimer.platform.StartSoundPlayer
+import com.jakld.bewerbstimer.history.FileHistoryStorage
+import com.jakld.bewerbstimer.history.HistoryStorage
+import com.jakld.bewerbstimer.resources.Res
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import okio.FileSystem
+import okio.SYSTEM
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import io.ktor.client.HttpClient
@@ -32,9 +40,16 @@ internal actual fun createHttpClient(): HttpClient = HttpClient(OkHttp)
 actual fun createPlatformSettings(): Settings =
     SharedPreferencesSettings(AndroidPlatform.context.getSharedPreferences("bewerbstimer", Context.MODE_PRIVATE))
 
-actual fun historyFilePath(): String = File(AndroidPlatform.context.filesDir, "history.json").absolutePath
+actual fun createHistoryStorage(): HistoryStorage =
+    FileHistoryStorage(FileSystem.SYSTEM, File(AndroidPlatform.context.filesDir, "history.json").absolutePath)
 
-actual fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
+internal actual val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+actual suspend fun loadStartSoundPlayer(): StartSoundPlayer = createStartSoundPlayer(Res.readBytes("files/start.wav"))
+
+actual fun platformInfo(): PlatformInfo = PlatformInfo()
+
+private fun createStartSoundPlayer(bytes: ByteArray): StartSoundPlayer {
     val file = File(AndroidPlatform.context.cacheDir, "start.wav").apply { writeBytes(bytes) }
     val player = MediaPlayer().apply {
         setAudioAttributes(

@@ -3,6 +3,7 @@ package com.jakld.bewerbstimer
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
+import com.jakld.bewerbstimer.history.FileHistoryStorage
 import com.jakld.bewerbstimer.settings.AppSettings
 import com.jakld.bewerbstimer.settings.ThemeMode
 import com.jakld.bewerbstimer.timer.RunSource
@@ -11,6 +12,7 @@ import com.jakld.bewerbstimer.ui.HistoryScreen
 import com.jakld.bewerbstimer.ui.SettingsScreen
 import com.jakld.bewerbstimer.ui.theme.BewerbsTimerTheme
 import com.russhwolf.settings.MapSettings
+import okio.FileSystem
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import javax.swing.SwingUtilities
@@ -28,7 +30,10 @@ class DesktopRenderTest {
             g = AppGraph(
                 "ws://127.0.0.1:9/ws",
                 AppSettings(MapSettings()).apply { setThemeMode(mode) },
-                historyPath = File.createTempFile("history", ".json").apply { delete(); deleteOnExit() }.absolutePath,
+                historyStorage = FileHistoryStorage(
+                    FileSystem.SYSTEM,
+                    File.createTempFile("history", ".json").apply { delete(); deleteOnExit() }.absolutePath,
+                ),
             )
             // Sample runs: today, yesterday and last week.
             val now = System.currentTimeMillis()
