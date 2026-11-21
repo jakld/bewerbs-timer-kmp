@@ -3,7 +3,7 @@
 //
 //   ./gradlew :fakeEsp:run --console=plain       (listens on ws://0.0.0.0:8080/ws)
 //
-// Type on stdin:  b = short button press, l = long press (reset),
+// Type on stdin:  b = short button press, l = long press (reset; stops while running),
 //                 m = toggle "mute" (drop replies to test ack retries), q = quit.
 
 import io.ktor.server.application.install
@@ -127,6 +127,11 @@ private object Esp {
         }
     }
 
+    /** Long press: reset — except while running, where every press is the stop (like the firmware). */
+    suspend fun longPress() {
+        if (state == TimerState.RUNNING) stop(nowUs(), null, null) else reset(null)
+    }
+
     suspend fun handle(client: DefaultWebSocketSession, text: String) {
         val doc = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
         val cmd = doc["cmd"]?.jsonPrimitive?.content ?: return
@@ -189,7 +194,7 @@ fun main() {
             while (true) {
                 when (readlnOrNull()?.trim() ?: break) {
                     "b" -> Esp.lock.withLock { Esp.button() }
-                    "l" -> Esp.lock.withLock { Esp.reset(null) }
+                    "l" -> Esp.lock.withLock { Esp.longPress() }
                     "m" -> { Esp.muted = !Esp.muted; println("muted = ${Esp.muted}") }
                     "q" -> { server.stop(); exitProcess(0) }
                 }
