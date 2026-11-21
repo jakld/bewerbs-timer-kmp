@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import com.jakld.bewerbstimer.AppGraph
 import com.jakld.bewerbstimer.timer.PrerollSync
 import com.jakld.bewerbstimer.ui.components.BackButton
+import com.jakld.bewerbstimer.ui.components.BatteryCard
 import com.jakld.bewerbstimer.ui.components.HeaderBar
 import com.jakld.bewerbstimer.ui.components.HistoryCard
 import com.jakld.bewerbstimer.ui.components.StartSignalToggle
@@ -70,6 +71,7 @@ fun SettingsScreen(graph: AppGraph, onBack: () -> Unit, onOpenHistory: () -> Uni
         ) {
             HistoryCard(count = history.size, onClick = onOpenHistory)
             StartSignalToggle(value = startSignal, onChange = settings::setStartSignal, sync = timerState.prerollSync)
+            BatteryCard(connection = timerState.connection, batteryMv = timerState.batteryMv)
             ThemeSelector(mode = themeMode, onChange = settings::setThemeMode)
         }
     }

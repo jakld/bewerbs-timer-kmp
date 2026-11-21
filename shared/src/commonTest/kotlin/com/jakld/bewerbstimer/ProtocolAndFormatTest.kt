@@ -5,6 +5,7 @@ import com.jakld.bewerbstimer.protocol.OutboundCommand
 import com.jakld.bewerbstimer.protocol.encode
 import com.jakld.bewerbstimer.protocol.parseInbound
 import com.jakld.bewerbstimer.util.formatElapsed
+import com.jakld.bewerbstimer.util.lipoPercent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -39,6 +40,26 @@ class ProtocolAndFormatTest {
         )
         assertEquals(InboundMessage.ArmRequest, parseInbound("""{"type":"armRequest"}"""))
         assertEquals(InboundMessage.Started(ts = 5), parseInbound("""{"type":"started","ts":5,"extra":1}"""))
+    }
+
+    @Test
+    fun batteryProtocol() {
+        assertEquals("""{"cmd":"getBattery","reqId":4}""", encode(OutboundCommand.GetBattery(4)))
+        assertEquals(InboundMessage.Battery(mv = 3950, reqId = 4), parseInbound("""{"type":"battery","mv":3950,"reqId":4}"""))
+    }
+
+    @Test
+    fun lipoPercentFollowsTheCurve() {
+        assertEquals(100, lipoPercent(4250)) // USB power / full
+        assertEquals(100, lipoPercent(4200))
+        assertEquals(50, lipoPercent(3840))
+        assertEquals(15, lipoPercent(3710))
+        assertEquals(0, lipoPercent(3270))
+        assertEquals(0, lipoPercent(3000))
+        assertEquals(72, lipoPercent(3962)) // between 3950 (70) and 3980 (75)
+        // Monotonic over the whole range.
+        val values = (3200..4300 step 10).map(::lipoPercent)
+        assertEquals(values, values.sorted())
     }
 
     @Test

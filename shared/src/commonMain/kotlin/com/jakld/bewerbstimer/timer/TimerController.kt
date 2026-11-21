@@ -49,6 +49,8 @@ data class TimerState(
     // COSMETIC running-display snapshot: elapsed (µs) at a known phone instant (ms).
     val cosmeticBaseUs: Long = 0,
     val cosmeticPhoneMs: Long = 0,
+    /** The timer's battery voltage in mV; null while not connected or not reported yet. */
+    val batteryMv: Int? = null,
 ) {
     /**
      * COSMETIC elapsed time in µs for the live readout at phone instant [nowMs]
@@ -135,6 +137,7 @@ class TimerController(
     private var localRunning = false
     private var lastResultUs: Long? = null
     private var espPreroll: Boolean? = null
+    private var batteryMv: Int? = null
     private var cosmeticBaseUs = 0L
     private var cosmeticPhoneMs = 0L
     // Preroll sync is DERIVED from what was last confirmed/failed and on which
@@ -261,6 +264,7 @@ class TimerController(
             prerollSync = prerollSync(),
             cosmeticBaseUs = cosmeticBaseUs,
             cosmeticPhoneMs = cosmeticPhoneMs,
+            batteryMv = batteryMv,
         )
     }
 
@@ -427,6 +431,14 @@ class TimerController(
                 sendPing()
             }
         }
+        // Battery level: right away, then every BATTERY_INTERVAL_MS (no ack/retry —
+        // a lost reply just shows the previous value until the next poll).
+        launch {
+            while (true) {
+                rawSend(OutboundCommand.GetBattery(++reqId))
+                delay(BATTERY_INTERVAL_MS)
+            }
+        }
         // A new connection must always re-push the preroll (the ESP may have
         // rebooted and lost its copy).
         syncPreroll()
@@ -441,6 +453,7 @@ class TimerController(
         // genuinely local run is untouched here — it doesn't depend on the link.)
         cosmeticStartPending = false
         if (runSource == RunSource.Esp) runSource = null
+        batteryMv = null
         clearAllPending()
         publish()
     }
@@ -535,6 +548,7 @@ class TimerController(
             }
             // The device button asked us to begin; the start sequencer runs the
             // start-signal sequence and then issues `start`.
+            is InboundMessage.Battery -> batteryMv = msg.mv
             InboundMessage.ArmRequest -> _events.tryEmit(TimerEvent.ArmRequest)
             InboundMessage.ArmCancel -> {
                 cosmeticStartPending = false
@@ -546,6 +560,7 @@ class TimerController(
 
     companion object {
         const val PING_INTERVAL_MS = 2000L
+        const val BATTERY_INTERVAL_MS = 30_000L
         const val BURST_PINGS = 4
         const val BURST_SPACING_MS = 150L
 

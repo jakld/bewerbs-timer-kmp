@@ -56,6 +56,10 @@ sealed interface OutboundCommand {
     @Serializable @SerialName("arming")
     data object Arming : OutboundCommand
 
+    /** Ask for the timer's battery voltage (reply: `battery`, to this client only). */
+    @Serializable @SerialName("getBattery")
+    data class GetBattery(val reqId: Int) : OutboundCommand
+
     /** Abort a running start-signal sequence (ESP broadcasts `armCancel`). */
     @Serializable @SerialName("armCancel")
     data object ArmCancel : OutboundCommand
@@ -103,6 +107,10 @@ sealed interface InboundMessage {
      */
     @Serializable @SerialName("armRequest")
     data object ArmRequest : InboundMessage
+
+    /** The timer's LiPo voltage in mV (reply to `getBattery`; older firmware never sends it). */
+    @Serializable @SerialName("battery")
+    data class Battery(val mv: Int, val reqId: Int? = null) : InboundMessage
 
     /** The start-signal sequence was aborted (button press, timeout, or a phone). */
     @Serializable @SerialName("armCancel")

@@ -1,6 +1,12 @@
 package com.jakld.bewerbstimer.ui.components
 
 import androidx.compose.foundation.background
+import com.jakld.bewerbstimer.util.lipoPercent
+import com.jakld.bewerbstimer.util.LOW_BATTERY_PERCENT
+import com.jakld.bewerbstimer.timer.Connection
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -109,6 +115,72 @@ fun StartSignalToggle(value: Boolean, onChange: (Boolean) -> Unit, sync: Preroll
             )
         }
     }
+}
+
+/** The timer's battery (polled every 30 s while connected). */
+@Composable
+fun BatteryCard(connection: Connection, batteryMv: Int?) {
+    val colors = LocalAppColors.current
+    val percent = batteryMv?.let(::lipoPercent)
+    val low = percent != null && percent <= LOW_BATTERY_PERCENT
+    val subtitle = when {
+        connection != Connection.Connected -> "Nicht verbunden"
+        batteryMv == null -> "Wird abgefragt …"
+        else -> "$percent % · ${formatVolts(batteryMv)}"
+    }
+    SettingsCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                CardTitle("Akku Timer")
+                BasicText(
+                    if (low) "$subtitle – bald laden" else subtitle,
+                    modifier = Modifier.padding(top = 2.dp),
+                    style = if (low) {
+                        TextStyle(fontSize = 13.sp, color = Brand.red, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        TextStyle(fontSize = 13.sp, color = colors.muted)
+                    },
+                )
+            }
+            BatteryIcon(percent, low)
+        }
+    }
+}
+
+/** Battery outline with a fill proportional to [percent] (empty when unknown). */
+@Composable
+private fun BatteryIcon(percent: Int?, low: Boolean) {
+    val colors = LocalAppColors.current
+    val fill = if (low) Brand.red else Brand.green
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier
+                .size(width = 40.dp, height = 20.dp)
+                .border(2.dp, colors.ink.copy(alpha = if (percent == null) 0.35f else 1f), RoundedCornerShape(5.dp))
+                .padding(3.dp),
+        ) {
+            if (percent != null && percent > 0) {
+                Box(
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(percent / 100f)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(fill),
+                )
+            }
+        }
+        Box(
+            Modifier
+                .size(width = 3.dp, height = 8.dp)
+                .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
+                .background(colors.ink.copy(alpha = if (percent == null) 0.35f else 1f)),
+        )
+    }
+}
+
+private fun formatVolts(mv: Int): String {
+    val centi = (mv + 5) / 10 // round to 0.01 V
+    return "${centi / 100},${(centi % 100).toString().padStart(2, '0')} V"
 }
 
 /** Appearance: follow the system, or force light / dark. */

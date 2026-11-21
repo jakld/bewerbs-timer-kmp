@@ -258,6 +258,26 @@ class TimerControllerTest {
     }
 
     @Test
+    fun batteryIsPolledEvery30sAndClearedOnDisconnect() = runTest {
+        val h = Harness(this)
+        runCurrent()
+        assertEquals(1, h.session.commands("getBattery").size, "asked right after connecting")
+        assertNull(h.state.batteryMv)
+
+        h.session.push("""{"type":"battery","mv":3950,"reqId":${h.session.lastReqId("getBattery")}}""")
+        runCurrent()
+        assertEquals(3950, h.state.batteryMv)
+
+        advanceTimeBy(TimerController.BATTERY_INTERVAL_MS + 1)
+        assertEquals(2, h.session.commands("getBattery").size)
+
+        h.session.close()
+        runCurrent()
+        assertEquals(Connection.Disconnected, h.state.connection)
+        assertNull(h.state.batteryMv, "no stale value while disconnected")
+    }
+
+    @Test
     fun browserTabModeNeverConnectsButStillTimes() = runTest {
         val h = Harness(this, autoConnect = false)
         runCurrent()

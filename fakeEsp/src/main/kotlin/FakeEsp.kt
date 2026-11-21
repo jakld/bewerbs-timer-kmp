@@ -4,7 +4,7 @@
 //   ./gradlew :fakeEsp:run --console=plain       (listens on ws://0.0.0.0:8080/ws)
 //
 // Type on stdin:  b = short button press, l = long press (reset; stops while running),
-//                 m = toggle "mute" (drop replies to test ack retries), q = quit.
+//                 m = toggle "mute" (drop replies to test ack retries), v 3650 = battery mV, q = quit.
 
 import io.ktor.server.application.install
 import io.ktor.server.cio.CIO
@@ -49,6 +49,7 @@ private object Esp {
     var armDeadline = 0L
 
     @Volatile var muted = false
+    @Volatile var batteryMv = 3950
 
     fun nowUs() = System.nanoTime() / 1000
 
@@ -154,6 +155,9 @@ private object Esp {
             "getState" -> state(client, reqId)
             "arming" -> if (state != TimerState.RUNNING) { state = TimerState.ARMING; armDeadline = nowUs() + ARM_TIMEOUT_US }
             "armCancel" -> armCancel()
+            "getBattery" -> send(client, buildJsonObject {
+                put("type", "battery"); put("mv", batteryMv); if (reqId != null) put("reqId", reqId)
+            })
         }
     }
 }
@@ -180,7 +184,7 @@ fun main() {
             }
         }
     }.start(wait = false)
-    println("Fake ESP on ws://0.0.0.0:8080/ws — b=button, l=long press, m=mute, q=quit")
+    println("Fake ESP on ws://0.0.0.0:8080/ws — b=button, l=long press, m=mute, v <mV>=battery, q=quit")
 
     runBlocking {
         // Arm-timeout backstop, like the firmware's loop().
@@ -192,7 +196,12 @@ fun main() {
         }
         launch(Dispatchers.IO) {
             while (true) {
-                when (readlnOrNull()?.trim() ?: break) {
+                val line = readlnOrNull()?.trim() ?: break
+                if (line.startsWith("v ")) {
+                    line.removePrefix("v ").trim().toIntOrNull()?.let { Esp.batteryMv = it; println("battery = $it mV") }
+                    continue
+                }
+                when (line) {
                     "b" -> Esp.lock.withLock { Esp.button() }
                     "l" -> Esp.lock.withLock { Esp.longPress() }
                     "m" -> { Esp.muted = !Esp.muted; println("muted = ${Esp.muted}") }

@@ -81,7 +81,7 @@ run. The Xcode build phase calls `./gradlew :shared:embedAndSignAppleFrameworkFo
 ## Testing without the ESP
 
 ```bash
-./gradlew :fakeEsp:run --console=plain   # ws://0.0.0.0:8080/ws; stdin: b = button, l = long press, m = mute, q = quit
+./gradlew :fakeEsp:run --console=plain   # ws://0.0.0.0:8080/ws; stdin: b = button, l = long press, m = mute, v 3650 = battery mV, q = quit
 ./gradlew :desktopApp:run -PwsUrl=ws://127.0.0.1:8080/ws
 adb shell am start -n com.jakld.bewerbstimerapp.dev/com.jakld.bewerbstimer.android.MainActivity --es wsUrl ws://10.0.2.2:8080/ws
 ```
