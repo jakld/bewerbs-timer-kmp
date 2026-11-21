@@ -123,7 +123,9 @@ python3 branding/generate_icons.py
 Pushing a tag `vX.Y.Z` additionally builds the Android APKs (debug + release), Linux `.deb`, Windows `.msi` and the
 web app with version `X.Y.Z`, publishes them as a GitHub release and deploys the web app to
 `jakld/bewerbstimer-web` (secret `WEB_DEPLOY_KEY`: private SSH deploy key with write access to that repo). "Run workflow" in the Actions tab builds everything without releasing
-(downloadable from the run's artifacts).
+(downloadable from the run's artifacts for one day). Releases don't use Actions artifact storage (limited for
+private repos): a draft release is created first, each build job uploads its files directly, and the last job
+publishes it.
 
 For a signed release APK, add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 your.jks`),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; otherwise it is built unsigned.

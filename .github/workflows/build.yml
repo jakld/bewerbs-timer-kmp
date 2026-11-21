@@ -3,8 +3,9 @@
 # APK, .deb, .msi and web-app zip (version 1.2.3) and deploys the web app to jakld/bewerbstimer-web
 # (GitHub Pages). "Run workflow" in the Actions tab builds everything without releasing/deploying.
 #
-# Build outputs are kept as Actions artifacts for 1 day only (they just hand the files to the release
-# job; the release keeps them) — artifact storage of private repos is limited.
+# Releases don't use Actions artifact storage (limited for private repos): a draft release is created
+# first, each build job uploads its files straight into it, and the last job publishes it.
+# Manual "Run workflow" builds are kept as artifacts for 1 day.
 #
 # Repository secrets:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
@@ -19,6 +20,9 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -49,9 +53,22 @@ jobs:
             shared/build/reports/tests/
             shared/build/screenshots/
 
+  draft:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # Reuse an existing (draft) release for this tag, e.g. when the run is re-run.
+      - run: |
+          existing=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq ".[] | select(.tagName == \"$GITHUB_REF_NAME\") | .tagName")
+          [ -n "$existing" ] || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+
   android:
     name: Android
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: draft
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +101,13 @@ jobs:
           for f in androidApp/build/outputs/apk/release/*.apk; do
             case "$f" in *unsigned*) cp "$f" dist/BewerbsTimer-release-unsigned.apk ;; *) cp "$f" dist/BewerbsTimer.apk ;; esac
           done
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.apk --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: android
           retention-days: 1
@@ -92,7 +115,8 @@ jobs:
 
   linux:
     name: Linux (.deb)
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: draft
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -102,7 +126,13 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :desktopApp:packageDeb ${{ env.VERSION_ARGS }}
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" desktopApp/build/compose/binaries/main/deb/*.deb --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: linux
           retention-days: 1
@@ -110,7 +140,8 @@ jobs:
 
   windows:
     name: Windows (.msi)
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: draft
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -122,7 +153,14 @@ jobs:
       # bash, not the default PowerShell: pwsh splits "-PappVersion=v1.0.1" at the first dot.
       - run: ./gradlew :desktopApp:packageMsi ${{ env.VERSION_ARGS }}
         shell: bash
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" desktopApp/build/compose/binaries/main/msi/*.msi --repo "$GITHUB_REPOSITORY" --clobber
+        shell: bash
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: windows
           retention-days: 1
@@ -130,7 +168,8 @@ jobs:
 
   web:
     name: Web app
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    needs: draft
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -144,7 +183,13 @@ jobs:
         run: |
           version=${GITHUB_REF_NAME#v}; [[ "$GITHUB_REF" == refs/tags/v* ]] || version=dev
           mkdir dist && (cd webApp/build/web && zip -qr "$GITHUB_WORKSPACE/dist/BewerbsTimer-web-$version.zip" .)
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --clobber
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: web
           retention-days: 1
@@ -163,22 +208,11 @@ jobs:
           commit_message: "BewerbsTimer ${{ github.ref_name }}"
 
   release:
-    name: GitHub release
+    name: Publish release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [test, android, linux, windows, web]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          merge-multiple: true
-      - uses: softprops/action-gh-release@v3
-        with:
-          files: |
-            dist/*.apk
-            dist/*.deb
-            dist/*.msi
-            dist/*.zip
-          generate_release_notes: true
+      - run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
