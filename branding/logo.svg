@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 424" width="384" height="424">
+  <title>Stoppuhr-Taster</title>
+  <defs>
+    <clipPath id="kopf-clip"><path d="M52 175.955 C52 102.526 114.68 43 192 43 C269.32 43 332 102.526 332 175.955 L332 179.364 C332 188.455 326.667 193 316 193 L68 193 C57.333 193 52 188.455 52 179.364 Z"/></clipPath>
+    <clipPath id="gehaeuse-clip"><path d="M58 240 L326 240 C340.359 240 352 251.641 352 266 L352 374 C352 388.359 340.359 400 326 400 L58 400 C43.641 400 32 388.359 32 374 L32 266 C32 251.641 43.641 240 58 240 Z"/></clipPath>
+  </defs>
+
+  <!-- Gehäuse: oben weiß, unten schwarz -->
+  <path d="M58 240 L326 240 C340.359 240 352 251.641 352 266 L352 374 C352 388.359 340.359 400 326 400 L58 400 C43.641 400 32 388.359 32 374 L32 266 C32 251.641 43.641 240 58 240 Z" fill="#fff"/>
+  <rect x="16" y="320" width="352" height="96" fill="#000" clip-path="url(#gehaeuse-clip)"/>
+  <path d="M58 240 L326 240 C340.359 240 352 251.641 352 266 L352 374 C352 388.359 340.359 400 326 400 L58 400 C43.641 400 32 388.359 32 374 L32 266 C32 251.641 43.641 240 58 240 Z" fill="none" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Kragen -->
+  <rect x="96" y="186" width="192" height="54" fill="#fff" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Pilzkopf: Rot-Weiß-Rot schräg (links unten nach rechts oben) -->
+  <g clip-path="url(#kopf-clip)">
+    <g transform="rotate(-38 192 118)">
+      <rect x="-60" y="-90" width="504" height="160" fill="#cf4025"/>
+      <rect x="-60" y="70" width="504" height="96" fill="#fff"/>
+      <rect x="-60" y="166" width="504" height="160" fill="#cf4025"/>
+    </g>
+  </g>
+  <path d="M52 175.955 C52 102.526 114.68 43 192 43 C269.32 43 332 102.526 332 175.955 L332 179.364 C332 188.455 326.667 193 316 193 L68 193 C57.333 193 52 188.455 52 179.364 Z" fill="none" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+
+  <!-- Stoppuhr-Zifferblatt (statt Kabelverschraubung) -->
+<!-- Stopp-Knopf rechts oben (45°) -->
+  <g transform="translate(192 324) rotate(45)" fill="#ca932d" stroke="#000" stroke-width="5" stroke-linejoin="round">
+    <rect x="-7" y="-72" width="14" height="18"/>
+    <rect x="-14" y="-82" width="28" height="12" rx="3"/>
+  </g>
+  <circle cx="192" cy="324" r="56" fill="#ca932d" stroke="#000" stroke-width="6"/>
+  <circle cx="192" cy="324" r="46" fill="#fff" stroke="#000" stroke-width="4"/>
+  <g stroke="#000" stroke-linecap="round">
+        <line x1="192.0" y1="293.0" x2="192.0" y2="283.0" stroke-width="5"/>
+        <line x1="209.5" y1="293.7" x2="212.5" y2="288.5" stroke-width="3"/>
+        <line x1="222.3" y1="306.5" x2="227.5" y2="303.5" stroke-width="3"/>
+        <line x1="223.0" y1="324.0" x2="233.0" y2="324.0" stroke-width="5"/>
+        <line x1="222.3" y1="341.5" x2="227.5" y2="344.5" stroke-width="3"/>
+        <line x1="209.5" y1="354.3" x2="212.5" y2="359.5" stroke-width="3"/>
+        <line x1="192.0" y1="355.0" x2="192.0" y2="365.0" stroke-width="5"/>
+        <line x1="174.5" y1="354.3" x2="171.5" y2="359.5" stroke-width="3"/>
+        <line x1="161.7" y1="341.5" x2="156.5" y2="344.5" stroke-width="3"/>
+        <line x1="161.0" y1="324.0" x2="151.0" y2="324.0" stroke-width="5"/>
+        <line x1="161.7" y1="306.5" x2="156.5" y2="303.5" stroke-width="3"/>
+        <line x1="174.5" y1="293.7" x2="171.5" y2="288.5" stroke-width="3"/>
+  </g>
+  <!-- Zeiger, steht auf ca. 2 Uhr -->
+  <g transform="translate(192 324) rotate(48)">
+    <line x1="0" y1="12" x2="0" y2="-38" stroke="#000" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <circle cx="192" cy="324" r="6" fill="#000"/>
+</svg>

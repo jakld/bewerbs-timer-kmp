@@ -14,6 +14,7 @@ behaviour; the design is pure white / pure black with the red logo, plus a Syste
 | `webApp/` | Web app (Kotlin/Wasm, installable PWA with offline cache); deployed to https://jakld.github.io/bewerbstimer-web/. |
 | `iosApp/` | Xcode wrapper (SwiftUI host for `MainViewController`). |
 | `fakeEsp/` | Stand-in for the ESP firmware, for testing without hardware. |
+| `branding/` | App logo (`logo.svg` + transparent `logo.png` export) and `generate_icons.py`, which writes every icon from it. |
 
 ## How timing works
 
@@ -104,6 +105,17 @@ installieren“; iPhone: Share → „Zum Home-Bildschirm“), then it starts of
 - Local testing: serve `webApp/build/web` (e.g. `python3 -m http.server -d webApp/build/web`) and open
   `http://localhost:8000/?standalone=1&esp=127.0.0.1:8080` with the fake ESP running (`standalone`/`esp` only
   work on localhost).
+
+## Logo & icons
+
+All icons (app header, Android launcher/themed icon/splash, iOS, desktop, web) are generated from
+`branding/logo.png`. The logo's lower housing is black, so on dark backgrounds (dark theme header, Android dark
+splash, iOS dark icon/launch screen) it sits unchanged on a white rounded plaque. To change the logo, replace `branding/logo.svg` and export it as a transparent PNG to
+`branding/logo.png`, then run:
+
+```bash
+python3 branding/generate_icons.py
+```
 
 ## CI
 

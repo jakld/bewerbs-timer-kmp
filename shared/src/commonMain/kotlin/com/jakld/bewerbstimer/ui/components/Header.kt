@@ -24,6 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.jakld.bewerbstimer.ui.theme.Brand
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.draw.clip
@@ -72,13 +75,32 @@ fun HeaderBar(
 fun Brand(modifier: Modifier = Modifier) {
     val colors = LocalAppColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Image(painterResource(Res.drawable.logo), contentDescription = null, modifier = Modifier.size(34.dp))
+        Logo()
         BasicText(
             "BewerbsTimer",
             style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, color = colors.ink, letterSpacing = 0.5.sp),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/**
+ * The app logo. Its lower housing is black, which would vanish on the dark
+ * theme's black background, so there it sits on a white rounded plaque.
+ */
+@Composable
+private fun Logo() {
+    val painter = painterResource(Res.drawable.logo)
+    if (LocalAppColors.current.dark) {
+        Box(
+            Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)).background(Brand.white).padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(painter, contentDescription = null, modifier = Modifier.fillMaxSize())
+        }
+    } else {
+        Image(painter, contentDescription = null, modifier = Modifier.size(34.dp))
     }
 }
 
