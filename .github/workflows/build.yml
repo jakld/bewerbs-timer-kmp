@@ -3,6 +3,9 @@
 # APK, .deb, .msi and web-app zip (version 1.2.3) and deploys the web app to jakld/bewerbstimer-web
 # (GitHub Pages). "Run workflow" in the Actions tab builds everything without releasing/deploying.
 #
+# Build outputs are kept as Actions artifacts for 1 day only (they just hand the files to the release
+# job; the release keeps them) — artifact storage of private repos is limited.
+#
 # Repository secrets:
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #     signed release APK (without them it is built unsigned)
@@ -38,9 +41,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew :shared:desktopTest :shared:wasmJsBrowserTest
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: failure()
         with:
           name: test-results
+          retention-days: 7
           path: |
             shared/build/reports/tests/
             shared/build/screenshots/
@@ -83,6 +87,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: android
+          retention-days: 1
           path: dist/*.apk
 
   linux:
@@ -100,6 +105,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: linux
+          retention-days: 1
           path: desktopApp/build/compose/binaries/main/deb/*.deb
 
   windows:
@@ -119,6 +125,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows
+          retention-days: 1
           path: desktopApp/build/compose/binaries/main/msi/*.msi
 
   web:
@@ -140,6 +147,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: web
+          retention-days: 1
           path: dist/*.zip
       - name: Deploy to GitHub Pages (jakld/bewerbstimer-web)
         if: startsWith(github.ref, 'refs/tags/v') && env.WEB_DEPLOY_KEY != ''
