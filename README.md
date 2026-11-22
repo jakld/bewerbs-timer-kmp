@@ -1,6 +1,6 @@
 # BewerbsTimer (Kotlin Multiplatform)
 
-![bewerbstimer-banner-schwarz](./bewerbstimer-banner-schwarz.svg)
+![bewerbstimer-banner-schwarz](./bewerbstimer-banner-weiss.svg)
 
 Stopwatch app for the BewerbsTimer ESP32 (`bewerbs-timer-firmware`): Android, iOS and desktop (Linux/Windows/macOS)
 from one Compose Multiplatform code base. Native rewrite of the Expo app `bewerbs-timer-app`, with identical
