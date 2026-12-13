@@ -21,7 +21,8 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 
 const val DEVICE_IP = "192.168.4.1"
 const val AP_SSID = "BewerbsTimer"
-// WPA2 passphrase of the device AP (max 1 client) — shown in the connect help.
+// The firmware's default WPA2 passphrase (max 1 client) — shown in the connect help.
+// A device can be flashed with its own one (firmware: include/secrets.h).
 const val AP_PASS = "bewerbstimer"
 const val WS_URL = "ws://$DEVICE_IP/ws"
 

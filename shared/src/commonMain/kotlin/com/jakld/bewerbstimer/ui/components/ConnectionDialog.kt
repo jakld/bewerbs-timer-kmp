@@ -67,7 +67,7 @@ fun ConnectionDialog(onClose: () -> Unit, onReconnect: () -> Unit, localNetworkH
                 buildAnnotatedString {
                     append("Öffne die WLAN-Einstellungen deines Handys und verbinde dich mit dem Netzwerk ")
                     withStyle(bold) { append(AP_SSID) }
-                    append(" (Passwort: ")
+                    append(" (Standard-Passwort: ")
                     withStyle(bold) { append(AP_PASS) }
                     append("). Komm danach in die App zurück.")
                 },

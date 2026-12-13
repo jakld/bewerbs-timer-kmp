@@ -2,9 +2,13 @@
 
 ![bewerbstimer-banner-schwarz](./bewerbstimer-banner-weiss.svg)
 
-Stopwatch app for the BewerbsTimer ESP32 (`bewerbs-timer-firmware`): Android, iOS and desktop (Linux/Windows/macOS)
-from one Compose Multiplatform code base. Native rewrite of the Expo app `bewerbs-timer-app`, with identical
-behaviour; the design is pure white / pure black with the red logo, plus a System/Hell/Dunkel theme setting.
+Stopwatch for fire brigade competition ("Bewerb") training, with a start signal, a run history and an optional
+ESP32 timer with a push button ([bewerbs-timer-firmware](https://github.com/jakld/bewerbs-timer-firmware)). It also
+works without the ESP32. One Compose Multiplatform code base for Android, iOS, desktop (Linux/Windows/macOS) and web;
+the app's language is German.
+
+**Get it:** [releases](https://github.com/jakld/bewerbs-timer-kmp/releases/latest) (Android APK, Linux `.deb`, Windows
+`.msi`) or the [web app](https://jakld.github.io/bewerbstimer-web/). iOS builds but has not been tested on a device.
 
 ## Layout
 
@@ -64,8 +68,8 @@ estimate; only ESP-button timestamps are exact.
 ./gradlew :webApp:webDist                # web app incl. service worker → webApp/build/web
 ```
 
-**Release APK** — to install as an update over the existing Expo app it must be signed with the EAS key
-(`eas credentials` → download the keystore). Put it next to a `keystore.properties` (gitignored):
+**Release APK** — Android only installs updates signed with the same key. Put your keystore next to a
+`keystore.properties` (both gitignored):
 
 ```properties
 storeFile=bewerbstimer.jks
@@ -131,3 +135,11 @@ publishes it.
 
 For a signed release APK, add the repository secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 your.jks`),
 `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`; otherwise it is built unsigned.
+
+## License
+
+The code is licensed under [GPL-3.0](LICENSE).
+
+**Not covered by it:** the start signal `shared/src/commonMain/composeResources/files/start.wav` is a third-party
+recording; its metadata names "NÖ Landesfeuerwehrverband", "Angriffsbefehl Löschangriff" (2019). All rights remain with
+its owner. The gear and delete icons are Material icons (Apache-2.0).

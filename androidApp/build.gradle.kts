@@ -6,7 +6,7 @@ plugins {
 }
 
 // Release signing: keystore.properties (gitignored) with storeFile, storePassword, keyAlias, keyPassword.
-// Use the EAS keystore (`eas credentials`) so the APK installs as an update over the Expo app.
+// Updates only install over an app signed with the same key.
 val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file ->
     Properties().apply { file.inputStream().use(::load) }
 }
@@ -37,7 +37,7 @@ android {
 
     buildTypes {
         debug {
-            // Installs next to the release app (which may carry the EAS signature).
+            // Installs next to the release app (which has another signature).
             applicationIdSuffix = ".dev"
         }
         release {
